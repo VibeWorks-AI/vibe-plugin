@@ -43,7 +43,7 @@ Say "send screenshots to VibeWorks" or run `/vibeworks:screens`. Claude Code fil
 From a marketplace that lists it:
 
 ```
-claude plugin marketplace add Fluencity-Hire/vibe-plugin
+claude plugin marketplace add VibeWorks-AI/vibe-plugin
 claude plugin install vibeworks@vibeworks
 ```
 

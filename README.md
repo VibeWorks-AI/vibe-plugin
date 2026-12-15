@@ -3,7 +3,7 @@
 Install:
 
 ```
-claude plugin marketplace add Fluencity-Hire/vibe-plugin
+claude plugin marketplace add VibeWorks-AI/vibe-plugin
 claude plugin install vibeworks@vibeworks
 ```
 
