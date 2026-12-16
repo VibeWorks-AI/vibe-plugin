@@ -127,6 +127,10 @@ test("reads filmed shots as a still with its recording and a phone still, each u
   const unfilmed = readFilm(filmFolder([{ ...addTask, video: "gone.webm" }], { "add-task.jpg": JPG, "add-task-phone.jpg": JPG }));
   assert.equal(unfilmed[0].clip, undefined, "a shot whose recording is gone still sends its picture");
 
+  const signIn = readFilm(filmFolder([{ ...addTask, sign_in: true }], { "add-task.jpg": JPG, "add-task-phone.jpg": JPG, "add-task.webm": WEBM }));
+  assert.equal(signIn[0].clip, undefined, "a shot that ends on a sign in page never sends its recording, so a typed password never leaves the machine");
+  assert.equal(signIn[0].part, "screen_0");
+
   assert.throws(() => readFilm(filmFolder([], {})), /no shots/);
   assert.throws(() => readFilm(filmFolder([{ ...addTask, desktop: "../../etc/passwd" }], {})), /outside the folder/);
   const many = Array.from({ length: 7 }, () => addTask);

@@ -103,7 +103,7 @@ function readFilm(dir) {
     const title = typeof shot.title === "string" ? shot.title.trim().slice(0, 60) : "";
     const desktop = { bytes: still(shot.desktop), caption, frame: "browser", name: path.basename(shot.desktop), part: `screen_${index}`, title, type: "image/jpeg" };
 
-    if (typeof shot.video === "string" && Array.isArray(shot.windows) && shot.windows.length > 0) {
+    if (shot.sign_in !== true && typeof shot.video === "string" && Array.isArray(shot.windows) && shot.windows.length > 0) {
       const file = inside(shot.video);
       let recording = null;
       try {

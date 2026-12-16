@@ -60,7 +60,7 @@ It prints the buttons, fields and headings on that page and saves a picture of i
 
 **Plan three to six shots.** One shot per feature worth showing, in the order a person meets them: the way in first, the payoff last. Each shot is one action with a result the viewer can see: adding an entry, asking a question and getting the answer, running a search, opening a detail, dragging a card. Leave out sign in, settings, account and empty pages.
 
-- A clip is as long as its steps, up to seven seconds: about a second for each click, the time typing takes, and a second and a half held on the result. Give each shot two to four steps that each change the screen. One click alone makes a clip too short to show anything. With many steps, the first ones fall off the front.
+- A clip is as long as its steps, three to six seconds: about a second for each click, the time typing takes, and a second and a half held on the result. Give each shot two to four steps that each change the screen. One click alone makes a clip too short to show anything. A shot that shows a sign in page sends only its picture, never its clip. With many steps, the first ones fall off the front.
 - End every shot on `wait` `for` something that shows the result. A shot that ends any other way gets a slow scroll down the page added, and its clip ends wherever that stops.
 - Shots run in order on the same data and each one changes it. Plan so one shot does not empty what the next one needs. If takes leave the data messy, reset the local data, seed again, and film everything once more.
 

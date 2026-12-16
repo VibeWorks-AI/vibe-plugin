@@ -26,8 +26,8 @@ const typeSpeed = 1.5;
 const waitSpeed = 2;
 const payoffSeconds = 2.4;
 const endMarginSeconds = 0.3;
-const clipBudgetSeconds = 7;
-const clipFloorSeconds = 2;
+const clipBudgetSeconds = 6;
+const clipFloorSeconds = 3;
 const windowCap = 14;
 const shotSecondsCap = 110;
 const resizeMarginMs = 1500;
@@ -516,6 +516,10 @@ async function filmShot(browser, plan, shot, out, state) {
   const windows = [];
   const frames = [];
   let filmedShot = null;
+  let signIn = false;
+  const notePassword = async () => {
+    if ((await page.locator("input[type=password]").count().catch(() => 0)) > 0) signIn = true;
+  };
 
   const frame = async (label) => {
     const file = `${shot.name}-${label}.jpg`;
@@ -529,6 +533,7 @@ async function filmShot(browser, plan, shot, out, state) {
     await page.waitForTimeout(300);
     const readyAt = seconds();
     await frame("open");
+    await notePassword();
     let lastFocus = null;
 
     for (let index = 0; index < shot.steps.length; index += 1) {
@@ -551,6 +556,7 @@ async function filmShot(browser, plan, shot, out, state) {
       const to = seconds();
       if (to > from) segments.push({ from, to, speed });
       segments.forEach((segment, i) => windows.push({ ...segment, focus: i === 0 ? focus || null : null }));
+      await notePassword();
       if (focus) lastFocus = focus;
       if (index < shot.steps.length - 1) await frame(`step${index + 1}`);
     }
@@ -616,6 +622,7 @@ async function filmShot(browser, plan, shot, out, state) {
       frames,
       name: shot.name,
       phone: phoneShot,
+      sign_in: signIn,
       seconds: round2(clipWindows.reduce((sum, window) => sum + outputSeconds(window), 0)),
       title: shot.title,
       trimmed: actionWindows.trimmed === true,
@@ -627,7 +634,7 @@ async function filmShot(browser, plan, shot, out, state) {
   } finally {
     const video = page.video();
     await context.close();
-    if (video && filmedShot) {
+    if (video && filmedShot && !signIn) {
       const recording = `${shot.name}.webm`;
       fs.renameSync(await video.path(), path.join(out, recording));
       filmedShot.video = recording;
@@ -719,14 +726,15 @@ async function film(args) {
     const report = {
       contact: contact && path.join(out, contact),
       missing: order.filter((name) => !shots.some((shot) => shot.name === name)),
-      shots: shots.map(({ desktop: still, frames: moments, name, phone: phoneStill, seconds: played, title, trimmed }) => ({
+      shots: shots.map(({ desktop: still, frames: moments, name, phone: phoneStill, seconds: played, sign_in: walled, title, trimmed }) => ({
         name,
         opens_on: moments && moments[0] ? path.join(out, moments[0]) : null,
         phone: phoneStill ? path.join(out, phoneStill) : null,
         seconds: played,
         still: path.join(out, still),
         title,
-        ...(trimmed ? { note: "The clip keeps only the last seven seconds; the first steps are not in it." } : {}),
+        ...(trimmed ? { note: "The clip keeps only the last six seconds; the first steps are not in it." } : {}),
+        ...(walled ? { note: "This shot shows a sign in page, so it sends only its picture and no clip." } : {}),
       })),
     };
     return failed.length ? { failed, status: "step_failed", ...report } : { status: "filmed", ...report };
