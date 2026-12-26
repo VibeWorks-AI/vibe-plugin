@@ -31,6 +31,28 @@ const clipFloorSeconds = 3;
 const windowCap = 14;
 const shotSecondsCap = 110;
 const resizeMarginMs = 1500;
+const showsOnly = new Set(["font", "image", "manifest", "media", "script", "stylesheet", "texttrack"]);
+const trackerHosts = [
+  "analytics.google.com",
+  "clarity.ms",
+  "cloudflareinsights.com",
+  "connect.facebook.net",
+  "google-analytics.com",
+  "googletagmanager.com",
+  "ingest.de.sentry.io",
+  "ingest.sentry.io",
+  "ingest.us.sentry.io",
+  "notify.bugsnag.com",
+  "px.ads.linkedin.com",
+  "sessions.bugsnag.com",
+  "static.hotjar.com",
+  "stats.g.doubleclick.net",
+  "vitals.vercel-insights.com",
+];
+const trackerPages = [
+  { host: "plausible.io", path: "/api/event" },
+  { host: "www.facebook.com", path: "/tr" },
+];
 
 function parseArgs(argv) {
   const args = {};
@@ -48,28 +70,163 @@ function filmHome() {
 }
 
 function loadPlaywright() {
-  const roots = [process.cwd(), filmHome()];
   for (const name of ["playwright", "playwright-core"]) {
-    try {
-      return require(name);
-    } catch {
-      for (const root of roots) {
-        try {
-          return require(require.resolve(name, { paths: [root] }));
-        } catch {
-          continue;
-        }
+    for (const root of [__dirname, process.cwd(), filmHome()]) {
+      try {
+        const manifest = require.resolve(`${name}/package.json`, { paths: [root] });
+        const [major, minor] = JSON.parse(fs.readFileSync(manifest, "utf8")).version.split(".").map(Number);
+        if (major > 1 || (major === 1 && minor >= 48)) return require(require.resolve(name, { paths: [root] }));
+      } catch {
+        continue;
       }
     }
   }
   return null;
 }
 
-async function launch(playwright) {
+function thisMachine(host) {
+  return /^(localhost|[a-z0-9.-]+\.localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1?\])$/.test(host);
+}
+
+function hostedName(entry, place) {
+  const address = typeof entry === "string" ? entry.trim().replace(/^jdbc:/i, "") : "";
+  let host = "";
+  try {
+    host = new URL(`https://${address.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").replace(/^\*\./, "")}`).hostname.replace(/\.$/, "");
+  } catch {
+    host = "";
+  }
+  if (!/^([a-z0-9_-]+(\.[a-z0-9_-]+)*|\[[0-9a-f:.]+\])$/.test(host)) {
+    throw new Error(`${place} is not an address, such as abc.supabase.co`);
+  }
+  if (thisMachine(host)) throw new Error(`${place} is this machine; list only outside addresses`);
+  return host;
+}
+
+function neverTouchHosts(listed) {
+  if (listed === undefined || listed === null) return [];
+  if (!Array.isArray(listed) || listed.length === 0) {
+    throw new Error("never_touch must list the hosted addresses to keep away from; leave it out when there are none");
+  }
+  return [...new Set(listed.map((entry, index) => hostedName(entry, `Entry ${index + 1} of never_touch`)))];
+}
+
+function allowedHosts(listed, neverTouch) {
+  if (listed === undefined || listed === null) return [];
+  if (!Array.isArray(listed)) throw new Error("allowed must be a list of outside services, each with an address and a reason");
+  return listed.map((entry, index) => {
+    const place = `Entry ${index + 1} of allowed`;
+    const host = hostedName(entry && entry.address, place);
+    if (typeof entry.reason !== "string" || !entry.reason.trim()) {
+      throw new Error(`${place} needs a reason that says what it is and why it holds none of the app's own data`);
+    }
+    if (under(host, neverTouch)) throw new Error(`${place} is also on never_touch; the app's own data is never allowed`);
+    if (under(host, trackerHosts)) throw new Error(`${place} only counts visits or errors, so it is always blocked; leave it out`);
+    return host;
+  });
+}
+
+function under(name, hosts) {
+  return hosts.some((host) => name === host || name.endsWith(`.${host}`));
+}
+
+function outsideHost(address) {
+  let url;
+  try {
+    url = new URL(String(address));
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
+  return ["http:", "https:", "ws:", "wss:"].includes(url.protocol) && !thisMachine(host) ? host : null;
+}
+
+function insideFrame(request) {
+  try {
+    return request.frame().parentFrame() !== null;
+  } catch {
+    return false;
+  }
+}
+
+function trackerName(address, { neverTouch }, redirected = false) {
+  const host = outsideHost(address);
+  if (!host || under(host, neverTouch)) return null;
+  const listed = trackerHosts.find((tracker) => under(host, [tracker]));
+  if (listed || redirected) return listed || null;
+  const route = new URL(String(address)).pathname.replace(/\/+$/, "");
+  const page = trackerPages.find((tracker) => tracker.host === host && tracker.path === route);
+  return page ? page.host + page.path : null;
+}
+
+function requestedTracker(request, plan) {
+  return trackerName(request.url(), plan, request.redirectedFrom() !== null);
+}
+
+function refusedHost(request, plan) {
+  const { allowed, neverTouch } = plan;
+  const host = outsideHost(request.url());
+  if (!host || requestedTracker(request, plan)) return null;
+  if (under(host, neverTouch)) return host;
+  const kind = request.resourceType();
+  if (kind === "document" && !insideFrame(request)) return host;
+  return allowed.includes(host) || showsOnly.has(kind) ? null : host;
+}
+
+function refusedSocket(address, plan) {
+  const { allowed, neverTouch } = plan;
+  const host = trackerName(address, plan) ? null : outsideHost(address);
+  return host && (under(host, neverTouch) || !allowed.includes(host)) ? host : null;
+}
+
+async function keepAway(context, plan) {
+  const { touched, trackers } = plan;
+  const note = (host, tracker) => {
+    if (host) touched.add(host);
+    if (tracker) trackers.add(tracker);
+  };
+  const noteRequest = (request) => note(refusedHost(request, plan), requestedTracker(request, plan));
+  const noteSocket = (socket) => note(refusedSocket(socket.url(), plan), trackerName(socket.url(), plan));
+  context.on("request", noteRequest);
+  context.on("page", (page) => page.on("websocket", noteSocket));
+  await context.route(
+    (url) => outsideHost(url) !== null,
+    (route) => {
+      noteRequest(route.request());
+      return touched.size > 0 || requestedTracker(route.request(), plan) ? route.abort("blockedbyclient") : route.continue();
+    },
+  );
+  await context.routeWebSocket(
+    (url) => refusedSocket(url, plan) !== null || trackerName(url, plan) !== null,
+    (socket) => {
+      noteSocket(socket);
+      return socket.close();
+    },
+  );
+}
+
+function blockedTrackers({ trackers }) {
+  return trackers.size > 0 ? { trackers_blocked: [...trackers].sort() } : {};
+}
+
+function liveData(out, { touched }) {
+  for (const file of fs.readdirSync(out)) {
+    if (/\.(jpg|webm)$/.test(file) || ["film.json", "look.png"].includes(file)) fs.rmSync(path.join(out, file), { force: true });
+  }
+  return {
+    addresses: [...touched],
+    message: "The app tried to send or fetch data outside this machine. Every picture and clip was removed.",
+    status: "live_data",
+  };
+}
+
+async function launch(playwright, unreachable = []) {
   const tried = [];
+  const rules = unreachable.flatMap((host) => [`MAP ${host} ~NOTFOUND`, `MAP *.${host} ~NOTFOUND`]).join(", ");
+  const blocked = rules ? { args: [`--host-resolver-rules=${rules}`] } : {};
   for (const options of [{}, { channel: "chrome" }, { channel: "msedge" }]) {
     try {
-      return await playwright.chromium.launch({ headless: true, ...options });
+      return await playwright.chromium.launch({ headless: true, ...blocked, ...options });
     } catch (error) {
       tried.push(String(error && error.message ? error.message : error).split("\n")[0]);
     }
@@ -118,6 +275,9 @@ function readPlan(file, looking = false) {
     throw new Error("The plan needs a base address, such as http://localhost:3000");
   }
   if (!["http:", "https:"].includes(base.protocol)) throw new Error("The base address must start with http or https");
+  if (!thisMachine(base.hostname)) {
+    throw new Error("The base address must be this machine, such as http://localhost:3000. A page that is already online is never filmed");
+  }
   if (looking) plan.shots = [];
   if (!Array.isArray(plan.shots) || (plan.shots.length === 0 && !looking)) throw new Error("The plan needs at least one shot");
   if (plan.shots.length > SHOT_CAP) throw new Error(`At most ${SHOT_CAP} shots; the plan lists ${plan.shots.length}`);
@@ -141,11 +301,16 @@ function readPlan(file, looking = false) {
       title: String(shot.title || "").trim().slice(0, 60),
     };
   });
+  const neverTouch = neverTouchHosts(plan.never_touch);
   return {
+    allowed: allowedHosts(plan.allowed, neverTouch),
     base: plan.base.replace(/\/+$/, ""),
     before: plan.before && Array.isArray(plan.before.steps) ? plan.before : null,
     headers: plan.headers && typeof plan.headers === "object" ? plan.headers : null,
+    neverTouch,
     shots,
+    touched: new Set(),
+    trackers: new Set(),
   };
 }
 
@@ -467,7 +632,8 @@ function stepFailure(shot, index, error, seen) {
 }
 
 async function newContext(browser, plan, options) {
-  const context = await browser.newContext({ viewport: desktop, ignoreHTTPSErrors: true, ...options });
+  const context = await browser.newContext({ viewport: desktop, ignoreHTTPSErrors: true, serviceWorkers: "block", ...options });
+  await keepAway(context, plan);
   if (plan.headers) {
     await context.route(`${new URL(plan.base).origin}/**`, (route) =>
       route.continue({ headers: { ...route.request().headers(), ...plan.headers } }),
@@ -694,7 +860,7 @@ async function film(args) {
   if (!playwright) return { status: "needs_setup", next_step: "Run this script once with --setup, then film again." };
   let browser;
   try {
-    browser = await launch(playwright);
+    browser = await launch(playwright, [...plan.neverTouch, ...trackerHosts]);
   } catch (error) {
     return { status: "needs_setup", next_step: "Run this script once with --setup, then film again.", tried: error.tried };
   }
@@ -704,6 +870,7 @@ async function film(args) {
     const filmed = [];
     const failed = [];
     for (const shot of wanted) {
+      if (plan.touched.size > 0) break;
       try {
         filmed.push(await filmShot(browser, plan, shot, out, state));
       } catch (error) {
@@ -711,6 +878,7 @@ async function film(args) {
         failed.push({ error: String(error && error.message ? error.message : error).split("\n")[0], ...error.report });
       }
     }
+    if (plan.touched.size > 0) return liveData(out, plan);
     const order = plan.shots.map((shot) => shot.name);
     const redone = [...filmed, ...failed].map((shot) => shot.name || shot.shot);
     const kept = readManifest(out).shots.filter((old) => !redone.includes(old.name));
@@ -736,13 +904,15 @@ async function film(args) {
         ...(trimmed ? { note: "The clip keeps only the last six seconds; the first steps are not in it." } : {}),
         ...(walled ? { note: "This shot shows a sign in page, so it sends only its picture and no clip." } : {}),
       })),
+      ...blockedTrackers(plan),
     };
     return failed.length ? { failed, status: "step_failed", ...report } : { status: "filmed", ...report };
   } catch (error) {
+    if (plan.touched.size > 0) return liveData(out, plan);
     if (/ffmpeg/i.test(String(error && error.message))) {
       return { status: "needs_setup", next_step: "Run this script once with --setup, then film again." };
     }
-    if (error.report) return { error: error.message, failed: [{ error: error.message, ...error.report }], status: "step_failed" };
+    if (error.report) return { error: error.message, failed: [{ error: error.message, ...error.report }], status: "step_failed", ...blockedTrackers(plan) };
     throw error;
   } finally {
     fs.rmSync(path.join(out, "rec"), { recursive: true, force: true });
@@ -762,7 +932,7 @@ async function look(args) {
   if (!playwright) return { status: "needs_setup", next_step: "Run this script once with --setup, then look again." };
   let browser;
   try {
-    browser = await launch(playwright);
+    browser = await launch(playwright, [...plan.neverTouch, ...trackerHosts]);
   } catch (error) {
     return { status: "needs_setup", next_step: "Run this script once with --setup, then look again.", tried: error.tried };
   }
@@ -775,9 +945,11 @@ async function look(args) {
     await page.screenshot({ path: picture, fullPage: true });
     const seen = await onPage(page);
     await context.close();
-    return { on_page: seen, picture, status: "looked" };
+    if (plan.touched.size > 0) return liveData(out, plan);
+    return { on_page: seen, picture, status: "looked", ...blockedTrackers(plan) };
   } catch (error) {
-    if (error.report) return { error: error.message, failed: [{ error: error.message, ...error.report }], status: "step_failed" };
+    if (plan.touched.size > 0) return liveData(out, plan);
+    if (error.report) return { error: error.message, failed: [{ error: error.message, ...error.report }], status: "step_failed", ...blockedTrackers(plan) };
     throw error;
   } finally {
     fs.rmSync(path.join(out, "state.json"), { force: true });
