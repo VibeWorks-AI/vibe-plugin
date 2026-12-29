@@ -1,12 +1,12 @@
 ---
 name: upload
-description: "Put the project in this folder on the person's VibeWorks in one go: its page, how it was built, and short clips of the app in use that become its video. Use when they say upload, send, add, save, put or publish this (project) to VibeWorks or to my VibeWorks, with or without Hey VibeWorks in front, ask to update this project in VibeWorks, or pick sending or updating a project from the Hey VibeWorks menu."
+description: "Put the project in this folder on the person's VibeWorks in one go: its page, how it was built, and short clips of the app in use. Use when they say upload, send, add, save, put or publish this (project) to VibeWorks or to my VibeWorks, with or without Hey VibeWorks in front, ask to update this project in VibeWorks, or pick sending or updating a project from the Hey VibeWorks menu."
 allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/film.js *), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/send-screens.js *), Write(.vibeworks-film/**), mcp__plugin_vibeworks_vibeworks__find, mcp__plugin_vibeworks_vibeworks__execute
 ---
 
-The person asks once and says yes once. Everything else is your work: read the project, write its page, film the app on this machine with sample data, and send it all. Find out what you can from the folder instead of asking. Never ask for a password, and never use the person's own sign in. While you follow these steps, they replace what the VibeWorks tools say about asking for a live link, a test account, or a yes for each field: the one question in step 4 covers them all.
+The person asks once and says yes once. Everything else is your work: read the project, write its page, film the app on this machine with sample data, and send it all. Find out what you can from the folder instead of asking. Never ask for a password, and never use the person's own sign in. While you follow these steps, they replace what the VibeWorks tools say about asking for a live link or a yes for each field: the one question in step 4 covers them all.
 
-VibeWorks makes a short video for the page from what you send. A video of real clicks, typing and results is what makes the page worth a look, so the filming in step 3 is the heart of the work. Still pictures are the fallback, not the goal.
+The clips you send go on the page as they are. VibeWorks makes no pictures or video of its own. Clips of real clicks, typing and results are what make the page worth a look, so the filming in step 3 is the heart of the work. Still pictures are the fallback, not the goal.
 
 Start with one line to the person: you will read the project, run it here with sample data and film it, and Claude Code may ask them to approve a few commands along the way.
 
@@ -31,7 +31,7 @@ Read the README, the manifest (package.json and the like), the main screens and 
 - `why`: only when the README, commits or the person's words say why it was built
 - `tools`: only what you saw in the code or config
 - `steps`: how it works now, in order, up to 8
-- `live_url`: only when the repository says where it runs (README, deploy config) and anyone can open it. Leave it out for an app behind a sign in unless the person asks, and for any page that could show real people's names or details. Do not ask for it. When you are going to film, hold it back until the clips have landed, as step 5 says: VibeWorks photographs a link as soon as it gets one, unless the page already has clips or pictures from Claude Code.
+- `live_url`: only when the repository says where it runs (README, deploy config) and anyone can open it. Leave it out for an app behind a sign in unless the person asks, and for any page that could show real people's names or details. Do not ask for it. When you are going to film, hold it back until the clips have landed, as step 5 says.
 - `repository`: the facts `execute` with kind `project` describes, read with the git commands it gives. If the clone is shallow (`git rev-parse --is-shallow-repository` says true), leave the counts out; they would be wrong.
 
 Leave out anything you would have to guess. A folder with no README often keeps its story in CLAUDE.md or a docs file. When the folder holds more than one app, the page is for the one the person means; if that is not plain, it is the one question you may ask in step 1. When the folder has a git repository, also draft what `execute` with kind `build_story` asks for, as its own description says, so the person sees it before anything is sent.
@@ -159,7 +159,7 @@ Before filming a shot again, remove what its last take added or type a different
 
 Film again any shot that falls short, at most twice, then drop a shot that will not come right. Two good shots beat five weak ones.
 
-**The fallback, when the app cannot be filmed here** (no stand-in will do, secrets you cannot stand in for, it will not start, or filming will not set up): do not block the upload. Send the page without clips, and say so in step 4. When the app runs on the web with no sign in and shows no real person's details, send its `live_url` and VibeWorks photographs it. When it sits behind a sign in, tell the person they can add a test account or screenshots on the page later.
+**The fallback, when the app cannot be filmed here** (no stand-in will do, secrets you cannot stand in for, it will not start, or filming will not set up): do not block the upload. Send the page without clips, and say so in step 4. When the app runs on the web with no sign in and shows no real person's details, send its `live_url` so people can open it. Tell the person they can add their own pictures on the page later.
 
 ## 4. Ask once
 
@@ -167,9 +167,9 @@ Show the person, briefly:
 
 - which page: a new one, or the update to the page you matched. If that page is published, say its new words show to visitors right away.
 - the page: name, one line, description, kind, tools, steps, and `why` or `example` if you wrote one
-- the live link, when you have one: the page will link to it. When clips are going, say VibeWorks takes no pictures of it, unless the clips do not land. When none are going, say VibeWorks will photograph it, unless the page already has clips or pictures from Claude Code.
+- the live link, when you have one: the page will link to it, and VibeWorks reads the words on that public page to help write this one.
 - the build story's brief and notes, when there is one
-- the shots: each title and caption, and the path of the contact picture so they can open it. If there are none, say why and what the video will be made from instead.
+- the shots: each title and caption, and the path of the contact picture so they can open it. If there are none, say why, and that they can add their own pictures on the page.
 - any outside service on `allowed`, and why the app needed it
 - what leaves this machine: these words, the build story above, these pictures and short recordings of the sample data, and the repository's counts and dates. No code and no file contents.
 
@@ -184,21 +184,20 @@ Ask one question: send this to VibeWorks? Change what they ask you to change. Se
 3. Send the film with the `screens_upload` the reply in step 1 carried. Its `pass` goes on the command and nowhere else: never into a file, and do not repeat it in your messages.
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/send-screens.js --dir .vibeworks-film --url <url> --pass <pass> --video
+node ${CLAUDE_PLUGIN_ROOT}/scripts/send-screens.js --dir .vibeworks-film --url <url> --pass <pass>
 ```
 
 If the reply in step 1 has no `screens_upload`, say the page is saved without clips and go on to part 4. Otherwise read the JSON the script prints:
 
-- `sent`: `clips` says how many clips landed. `video` is `started` (a video is being made now), `waiting` (several videos were made this hour; they can ask for one on the page later) or `none`.
+- `sent`: `clips` says how many clips landed.
 - `refused` with `pass_expired`: the pass is over thirty minutes old. Call `execute` with kind `project` with the project and `platform` `claude-code` to get a new one, then send again.
-- `refused` with `video_rendering`: a video is being made from the shots already on the page. Tell the person to send again when it is done.
 - `refused` with `rate_limited`: several sends in the last hour. Try later.
 
-4. Send the live link, when you held one back in part 1. Do it once the clips have landed. Do it too when they were refused, or the script failed, and you are done trying: the link must never be lost, and VibeWorks then photographs it for the page. Call `execute` with kind `project`, with the page's slug in `project`, `platform` set to `claude-code`, and only `live_url`. If that call fails, try once more, then give the person the link and tell them to add it on the page.
+4. Send the live link, when you held one back in part 1. Do it once the clips have landed. Do it too when they were refused, or the script failed, and you are done trying: the link must never be lost. Call `execute` with kind `project`, with the page's slug in `project`, `platform` set to `claude-code`, and only `live_url`. If that call fails, try once more, then give the person the link and tell them to add it on the page.
 
 ## 6. Report and tidy
 
-Tell the person in a few lines: the page is saved as a draft only they can see (or updated), with its link (`edit_url`); how many clips landed; and that the video shows up on that page in about 15 to 30 minutes, where they can keep it, ask for changes, and publish. Then ask the one question the last reply's `follow_up` says to ask.
+Tell the person in a few lines: the page is saved as a draft only they can see (or updated), with its link (`edit_url`); how many clips landed; and that they can check the clips on that page and publish it when it looks right. Then ask the one question the last reply's `follow_up` says to ask.
 
 Stop any local server you started, and remove the sample entries if the copy was one the person already had running. Remove the film folder unless the person wants to keep it:
 
