@@ -56,6 +56,8 @@ function main() {
   const link = readLink();
   if (!link || !input.transcript_path || !input.session_id) return;
 
+  startTokenCounts();
+
   let lines;
   try {
     lines = fs.readFileSync(input.transcript_path, "utf8").split("\n");
@@ -106,9 +108,22 @@ function readLink() {
       stampDir: path.join(path.dirname(file), "pulses"),
       readStampDir: path.join(path.dirname(file), "reads"),
       backfillStamp: path.join(path.dirname(file), "backfill-started.json"),
+      tokenDir: path.join(path.dirname(file), "tokens"),
     };
   } catch (_error) {
     return null;
+  }
+}
+
+function startTokenCounts() {
+  try {
+    const child = spawn(process.execPath, [path.join(__dirname, "token-counts.js")], {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    child.unref();
+  } catch (_error) {
   }
 }
 
@@ -719,4 +734,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { sessionFacts, setupFacts, toolKind, connectorServer, connectorCategory, activeClock, readLink, readSession, renderConversation, parseAnswer };
+module.exports = { sessionFacts, setupFacts, toolKind, connectorServer, connectorCategory, activeClock, configDir, post, readLink, readSession, renderConversation, parseAnswer, READ_MARKER };

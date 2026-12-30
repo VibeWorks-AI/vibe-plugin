@@ -1,6 +1,6 @@
 # VibeWorks for Claude Code
 
-One plugin that adds the VibeWorks connector to Claude Code, reports each session's counts and timings to your VibeWorks profile, and gives you its commands.
+One plugin that adds the VibeWorks connector to Claude Code, reports each session's counts, token totals and timings to your VibeWorks profile, and gives you its commands.
 
 ## What it sends
 
@@ -17,6 +17,9 @@ After every reply, and once more when a session ends, the plugin reads the sessi
 - the model, the Claude Code version, the permission mode
 - the repository as owner/name when the folder is a GitHub repository, and a hash of the folder path
 - counts about your setup, read from files on your machine: instruction files (CLAUDE.md) and their total words, permission rules, MCP servers, hook events, subagent files you wrote, projects with memory, how many Claude Code projects you have, and how many of them have an instruction file. Numbers only. No rule text, no server or hook names, no file contents, no folder names
+- how many tokens each session used on each day, subagents included. Tokens Claude reads back from its cache are left out. The first time, it also counts the sessions from the last 30 days still on your machine
+
+To count tokens it reads the session files on your machine, in the background, and keeps its own running list in `~/.claude/vibeworks/tokens` so no message is counted twice. That list holds scrambled message ids, session ids, days, numbers, and where each session file sits. For each session and day, the plugin sends VibeWorks the session id, the day and the total. If people can see the "How I use AI" part of your profile, they can see your token total, unless you hide that app or your VibeScore.
 
 It never sends prompts, replies, code, file names, or anything you or Claude wrote.
 

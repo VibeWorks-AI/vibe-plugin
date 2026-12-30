@@ -115,7 +115,7 @@ test("sends the facts to VibeWorks with the token, then stays quiet until someth
   const input = JSON.stringify({ session_id: "sess-1", transcript_path: transcriptPath, cwd: dir, permission_mode: "default", hook_event_name: "Stop" });
   const run = () =>
     new Promise((resolve, reject) => {
-      const child = execFile("node", [SCRIPT], { env: { ...process.env, VIBEWORKS_TOKEN_FILE: tokenFile }, encoding: "utf8" }, (error, stdout) =>
+      const child = execFile("node", [SCRIPT], { env: { ...process.env, CLAUDE_CONFIG_DIR: dir, VIBEWORKS_TOKEN_FILE: tokenFile }, encoding: "utf8" }, (error, stdout) =>
         error ? reject(error) : resolve(stdout)
       );
       child.stdin.end(input);

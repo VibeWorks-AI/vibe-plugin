@@ -1,5 +1,5 @@
 {
-  "description": "After every reply, and once more when the session ends, send this session's counts and timings to VibeWorks. Nothing is sent until /vibeworks:connect has written the token file.",
+  "description": "After every reply, and once more when the session ends, send this session's counts and timings to VibeWorks, and the token totals of the sessions from the last 30 days that changed. Nothing is sent until /vibeworks:connect has written the token file.",
   "hooks": {
     "Stop": [
       {
